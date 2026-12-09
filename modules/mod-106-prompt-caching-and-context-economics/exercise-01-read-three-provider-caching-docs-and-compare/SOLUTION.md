@@ -16,8 +16,8 @@ differ along axes that *directly change envelope design*:
   (Google Gemini)?
 - **Match rules** — does a cache hit require an exact prefix match, and in
   what minimum granularity?
-- **Scope of what can be cached** — system message only, or system + tools
-  + conversation messages + images?
+- **Scope of what can be cached** — system message only, or system + tools +
+  conversation messages + images?
 - **Lifetime** — fixed vs configurable TTL, and whether the TTL is paid for
   as storage.
 - **Pricing shape** — a read-discount model (cheaper hits, normal writes)
