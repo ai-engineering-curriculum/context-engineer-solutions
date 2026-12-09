@@ -217,23 +217,32 @@ _FINAL_RE = re.compile(
     re.DOTALL,
 )
 
-_OBSERVATION_LINE_RE = re.compile(r"^\s*Observation:", re.MULTILINE)
-_ACTION_LINE_RE      = re.compile(r"^\s*Action:\s",   re.MULTILINE)
+_OBSERVATION_LINE_RE  = re.compile(r"^\s*Observation:",  re.MULTILINE)
+_ACTION_LINE_RE       = re.compile(r"^\s*Action:\s",     re.MULTILINE)
+_FINAL_ANSWER_LINE_RE = re.compile(r"^\s*Final Answer:", re.MULTILINE)
 
 
 def parse_step(text: str) -> ParsedAction | ParsedFinal:
-    # Observations are host-authored; a model that emits one is attempting
-    # to inject tool output into its own trace. Reject the whole step.
+    # The three structural guards run *before* any regex capture. This is
+    # deliberate: `_FINAL_RE` uses a non-greedy `.+?` under `re.DOTALL`, so
+    # if a hostile completion inlines `Action:`/`Observation:` blocks between
+    # `Thought:` and `Final Answer:`, those blocks would be absorbed into
+    # `thought` and the fabricated answer returned without ever executing a
+    # tool. Rejecting the step up front — rather than trusting the capture
+    # groups — is what closes that injection path.
+    #
+    # Guard 1: Observations are host-authored. A model that emits one is
+    # trying to forge tool output into its own trace.
     if _OBSERVATION_LINE_RE.search(text):
         raise ParseError("model emitted an Observation; only the host writes those")
+    # Guard 2: Action + Final Answer in the same step means the model tried
+    # to both act and conclude. Reject outright — do not try to extract
+    # either half, because that is exactly the absorb-into-thought surface
+    # described above.
+    if _ACTION_LINE_RE.search(text) and _FINAL_ANSWER_LINE_RE.search(text):
+        raise ParseError("step contains both an Action block and a Final Answer")
     m = _FINAL_RE.search(text)
     if m:
-        # A completion that mixes an Action block with a Final Answer in the
-        # same step means the model tried to both act and conclude; refuse to
-        # treat it as a terminal answer (otherwise fabricated tool calls get
-        # absorbed into `thought` and returned without ever executing).
-        if _ACTION_LINE_RE.search(text[: m.start("answer")]):
-            raise ParseError("Final Answer preceded by an Action block in the same step")
         return ParsedFinal(thought=m.group("thought").strip(),
                            answer=m.group("answer").strip())
     m = _ACTION_RE.search(text)
@@ -249,7 +258,7 @@ def parse_step(text: str) -> ParsedAction | ParsedFinal:
                         tool=m.group("tool"), args=args)
 ```
 
-Order of regex checks matters: `Final Answer` is tried first so a model that includes stray `Action:` text inside a final-answer sentence is not misclassified. The two guard clauses — reject model-authored `Observation:` lines, reject `Action:` blocks that appear before `Final Answer:` in the same completion — close a prompt-injection surface where a hostile completion could forge an `Observation` and bypass tool execution entirely.
+Order matters: the two structural guards — reject model-authored `Observation:` lines, reject completions that carry both an `Action:` block **and** a `Final Answer:` line — run **before** any capture. This is what closes the injection path. Without them, `_FINAL_RE`'s non-greedy `.+?` under `re.DOTALL` would absorb any intervening `Action:`/`Observation:` blocks into `thought`, and a forged completion like `Thought: ... \n Action: ... \n Action Input: ... \n Observation: <fabricated> \n Thought: done \n Final Answer: <lies>` would be accepted as a terminal answer and returned to the caller without the tool ever running. The capture regexes come second; they only produce output after the step has already been declared well-formed.
 
 ### 2.5 The agent loop
 

@@ -268,15 +268,22 @@ def semantic_ok(args: dict[str, Any], case: EvalCase) -> bool:
         if case.expected_query_substring.lower() not in q:
             return False
     if case.require_date_window:
-        # At least one bound must be set, and whatever is set must be
-        # ISO-8601 YYYY-MM-DD — otherwise the window argument is a no-op.
-        bounds = [args.get("start_date"), args.get("end_date")]
-        present = [b for b in bounds if b is not None]
-        if not present or not all(isinstance(b, str) and _DATE_RE.match(b) for b in present):
-            return False
+        # BOTH bounds must be set and ISO-8601 YYYY-MM-DD. A one-sided
+        # bound is ambiguous ("last week" has a start AND an end) and
+        # would let the server fall back to defaults, so it counts as
+        # the prompt being dropped on the floor. `{"status":"shipped"}`
+        # with no dates at all must fail, and so must `{"start_date":
+        # "2026-11-29"}` alone.
+        for key in ("start_date", "end_date"):
+            v = args.get(key)
+            if not isinstance(v, str) or not _DATE_RE.match(v):
+                return False
     if case.require_limit:
+        # `limit` must be present, a positive integer, and inside the
+        # schema's `maximum: 50`. A call with no limit at all for the
+        # 500-orders prompt means the model silently dropped the ask.
         lim = args.get("limit")
-        if not isinstance(lim, int) or lim < 1:
+        if not isinstance(lim, int) or lim < 1 or lim > 50:
             return False
     if "limit" in args and args["limit"] > 50:
         return False
@@ -391,7 +398,7 @@ Expected output against the mock callers:
 **Totals:** v1 (weak) 2/8 — v2 (hardened) 8/8
 ```
 
-The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, missing date window on prompt 2, missing or over-cap `limit` on prompt 4 — is the finding that matters, not the headline number. The window and limit checks are explicit (`require_date_window`, `require_limit` in `EvalCase`); a v1-era mock that scored a passing row for prompt 2 or 4 only did so because the earlier harness never looked.
+The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, missing date window on prompt 2, missing or over-cap `limit` on prompt 4 — is the finding that matters, not the headline number. The window and limit checks are explicit *and* strict: `require_date_window` demands **both** `start_date` **and** `end_date` as ISO-8601 dates (a one-sided bound or a date-less `{"status":"shipped"}` fails prompt 2), and `require_limit` demands an integer `1 ≤ limit ≤ 50` (a missing or over-cap `limit` fails prompt 4). A v1-era mock that scored a passing row on these prompts only did so because the earlier harness never looked.
 
 ### 2.10 Decision rationale — which change buys which behaviour
 
