@@ -79,10 +79,16 @@ output,model_reply,250,n/a,n/a,assumed average
 Two columns the learner also records (not shown above because they
 depend on the provider):
 
-- `cache_write_multiplier` — surcharge on first-time writes (Anthropic
-  model; 0 for OpenAI automatic caching).
-- `cache_read_multiplier` — discount applied to cached reads (all three
-  providers; look up the current number).
+- `cache_write_multiplier` — total rate for first-time writes relative
+  to the normal input rate. Anthropic charges a surcharge over base
+  input (e.g. 1.25); OpenAI's automatic caching applies no write
+  surcharge, so writes still bill at the normal input rate (1.0). Keep
+  this as a total multiplier, not an "extra on top," so the formula in
+  §2.3 does not accidentally zero out normal input cost for providers
+  with no write surcharge.
+- `cache_read_multiplier` — rate for cached reads relative to the
+  normal input rate (all three providers discount reads; look up the
+  current number).
 
 ### 2.3 Scenario sheet — three traffic shapes
 
@@ -110,24 +116,29 @@ cost_req = (fresh_input_tokens * price_input
 #### Scenario A — cold (first request after a cache-miss window)
 
 Assumptions (example):
-- Slots 0+1+2+3+4+8 are being written to the cache this turn.
-- Slots 5+6+7 are fresh.
+- Slots 0+1+2+3+4 are being written to the cache this turn. The last
+  breakpoint sits at end-of-slot-4 (exercise-02 §2.2), so anything
+  below it isn't part of the cached prefix even on a cold request.
+- Slots 5+6+7+8 are fresh. Slot 8 is pinned content, but because it
+  sits below the last breakpoint it can't be cached without reordering
+  the envelope — the Anthropic prefix-checking rules only write up to
+  the marked block.
 
 Token accounting with slot sheet values:
-- `cache_write_tokens  = 900 + 600 + 3500 + 200 + 0 + 150 = 5350`
+- `cache_write_tokens  = 900 + 600 + 3500 + 200 + 0 = 5200`
   (conversation history empty at first turn)
-- `fresh_input_tokens  = 1200 + 30 + 120 = 1350`
+- `fresh_input_tokens  = 1200 + 30 + 120 + 150 = 1500`
 - `output_tokens       = 250`
 
 Shape of cost (one Anthropic-style illustration; verify with current
 pricing):
 - If cache writes carry a ~25% surcharge over normal input and reads
-  carry a ~90% discount, the first turn pays the surcharge on 5350
-  tokens plus full price on 1350 tokens plus output. There is **no
+  carry a ~90% discount, the first turn pays the surcharge on 5200
+  tokens plus full price on 1500 tokens plus output. There is **no
   read discount yet** because the cache is just being created.
 
 Expected observability per request (from exercise-01):
-- `cache_creation_input_tokens ≈ 5350`
+- `cache_creation_input_tokens ≈ 5200`
 - `cache_read_input_tokens ≈ 0`
 
 #### Scenario B — warm steady state (user mid-conversation, cache hot)

@@ -142,7 +142,7 @@ This example keeps vendor-neutral by using plain dicts; the production
 call would pass these to the SDK.
 
 ```python
-def build_request(slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7, slot8):
+def build_request(slot0, slot1, slot2, slot3, slot4_turns, slot5, slot6, slot7, slot8):
     system_blocks = [
         {"type": "text", "text": slot0},                         # pinned
         {"type": "text", "text": slot1},                         # tool catalog (if system)
@@ -152,11 +152,25 @@ def build_request(slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7, slot8)
     # If the provider supports an extended TTL and this prefix is reused
     # across many sessions, promote slot2's cache_control to the extended
     # variant via the provider's documented option.
+    #
+    # slot4_turns is the list of completed turns (each already serialized
+    # to a canonical string). Emit one text block per turn so that
+    # appending a new turn next request is purely additive — the
+    # cache_control marker on the most recent completed turn still lands
+    # on an existing block boundary, which is what Anthropic's
+    # prefix-checking requires to find the prior cache entry.
+    history_blocks = [
+        {"type": "text", "text": turn} for turn in slot4_turns[:-1]
+    ]
+    if slot4_turns:
+        history_blocks.append(
+            {"type": "text", "text": slot4_turns[-1],
+             "cache_control": {"type": "ephemeral"}},             # end of pre-turn history
+        )
     messages = [
         {"role": "user", "content": [
             {"type": "text", "text": slot3},                     # per-user stable
-            {"type": "text", "text": slot4,
-             "cache_control": {"type": "ephemeral"}},             # end of pre-turn history
+            *history_blocks,
             {"type": "text", "text": slot5},                     # retrieved docs
             {"type": "text", "text": slot6},                     # today's date
             {"type": "text", "text": slot7},                     # user turn
