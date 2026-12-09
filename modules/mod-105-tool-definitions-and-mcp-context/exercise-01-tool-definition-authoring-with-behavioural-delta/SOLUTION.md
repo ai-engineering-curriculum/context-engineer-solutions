@@ -261,6 +261,12 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def semantic_ok(args: dict[str, Any], case: EvalCase) -> bool:
+    # v2's JSON Schema leaves `start_date`, `end_date`, and `limit`
+    # optional, so `jsonschema.validate` passes `{"query":"irrelevant",
+    # "status":"shipped"}` for the last-week prompt and `{"query":"500"}`
+    # for the 500-orders prompt. Those are exactly the behavioural
+    # failures the delta exists to surface, so `semantic_ok` — not the
+    # schema — is where the window and limit constraints are enforced.
     if case.expected_status and args.get("status") != case.expected_status:
         return False
     if case.expected_query_substring:
@@ -271,9 +277,11 @@ def semantic_ok(args: dict[str, Any], case: EvalCase) -> bool:
         # BOTH bounds must be set and ISO-8601 YYYY-MM-DD. A one-sided
         # bound is ambiguous ("last week" has a start AND an end) and
         # would let the server fall back to defaults, so it counts as
-        # the prompt being dropped on the floor. `{"status":"shipped"}`
-        # with no dates at all must fail, and so must `{"start_date":
-        # "2026-11-29"}` alone.
+        # the prompt being dropped on the floor. Concretely, this clause
+        # rejects `{"status":"shipped"}` (no dates), `{"start_date":
+        # "2026-11-29"}` (half-open), and `{"end_date": "yesterday"}`
+        # (not ISO-8601). Only a call that pins both edges of the week
+        # in the format the server parses advances past this check.
         for key in ("start_date", "end_date"):
             v = args.get(key)
             if not isinstance(v, str) or not _DATE_RE.match(v):
@@ -281,7 +289,10 @@ def semantic_ok(args: dict[str, Any], case: EvalCase) -> bool:
     if case.require_limit:
         # `limit` must be present, a positive integer, and inside the
         # schema's `maximum: 50`. A call with no limit at all for the
-        # 500-orders prompt means the model silently dropped the ask.
+        # 500-orders prompt means the model silently dropped the
+        # quantity ask — `args.get("limit") is None` fails the
+        # `isinstance(..., int)` check and returns False here. `{"limit":
+        # 500}` fails the upper bound. Only `1 <= limit <= 50` survives.
         lim = args.get("limit")
         if not isinstance(lim, int) or lim < 1 or lim > 50:
             return False
@@ -398,7 +409,12 @@ Expected output against the mock callers:
 **Totals:** v1 (weak) 2/8 — v2 (hardened) 8/8
 ```
 
-The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, missing date window on prompt 2, missing or over-cap `limit` on prompt 4 — is the finding that matters, not the headline number. The window and limit checks are explicit *and* strict: `require_date_window` demands **both** `start_date` **and** `end_date` as ISO-8601 dates (a one-sided bound or a date-less `{"status":"shipped"}` fails prompt 2), and `require_limit` demands an integer `1 ≤ limit ≤ 50` (a missing or over-cap `limit` fails prompt 4). A v1-era mock that scored a passing row on these prompts only did so because the earlier harness never looked.
+The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, missing date window on prompt 2, missing or over-cap `limit` on prompt 4 — is the finding that matters, not the headline number. The window and limit checks are explicit *and* strict, and the mock's 8/8 is only reachable because `mock_v2` supplies both constraints concretely (`start_date="2026-11-29"`, `end_date="2026-12-05"` on prompt 2; `limit=50` on prompt 4) — anything weaker fails `semantic_ok` on its own line:
+
+- Prompt 2 (last-week): `require_date_window=True`. `semantic_ok` rejects `{"query":"irrelevant","status":"shipped"}` (no dates), `{"start_date":"2026-11-29","status":"shipped"}` (one-sided), and any date that isn't ISO-8601 `YYYY-MM-DD`. Only a call that pins **both** `start_date` and `end_date` in the server's format reaches `PASS`.
+- Prompt 4 (500 orders): `require_limit=True`. `semantic_ok` rejects a call with no `limit` at all (`args.get("limit") is None` fails the `isinstance(..., int)` check), rejects `limit=0` or negative, and rejects `limit=500` (above the schema's `maximum: 50`). Only `1 ≤ limit ≤ 50` reaches `PASS`.
+
+A v1-era mock that scored a passing row on these prompts only did so because the earlier harness never looked.
 
 ### 2.10 Decision rationale — which change buys which behaviour
 

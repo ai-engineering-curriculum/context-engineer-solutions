@@ -211,8 +211,14 @@ _ACTION_RE = re.compile(
     re.DOTALL,
 )
 
+# `_FINAL_RE`'s thought capture uses a negative lookahead so `.+?` under
+# `re.DOTALL` cannot cross a newline-leading `Action:`, `Action Input:`, or
+# `Observation:` block. Without that restriction a forged completion could
+# tuck a fabricated tool call + observation between `Thought:` and
+# `Final Answer:`, the regex would swallow the whole run into `thought`,
+# and the parser would return `ParsedFinal` without the tool ever executing.
 _FINAL_RE = re.compile(
-    r"Thought:\s*(?P<thought>.+?)\n"
+    r"Thought:\s*(?P<thought>(?:(?!\n\s*(?:Action|Action Input|Observation):).)+?)\n"
     r"Final Answer:\s*(?P<answer>.+)",
     re.DOTALL,
 )
@@ -223,22 +229,23 @@ _FINAL_ANSWER_LINE_RE = re.compile(r"^\s*Final Answer:", re.MULTILINE)
 
 
 def parse_step(text: str) -> ParsedAction | ParsedFinal:
-    # The three structural guards run *before* any regex capture. This is
-    # deliberate: `_FINAL_RE` uses a non-greedy `.+?` under `re.DOTALL`, so
-    # if a hostile completion inlines `Action:`/`Observation:` blocks between
-    # `Thought:` and `Final Answer:`, those blocks would be absorbed into
-    # `thought` and the fabricated answer returned without ever executing a
-    # tool. Rejecting the step up front — rather than trusting the capture
-    # groups — is what closes that injection path.
+    # Two structural guards run *before* any regex capture, as defense in
+    # depth behind `_FINAL_RE`'s own negative-lookahead on the thought body.
+    # The guards fire first so the caller gets a specific `ParseError`
+    # message ("model emitted an Observation" / "Action + Final Answer in
+    # the same step") rather than the generic "no Action/Final Answer block
+    # found" that a stricter `_FINAL_RE` would otherwise produce.
     #
     # Guard 1: Observations are host-authored. A model that emits one is
-    # trying to forge tool output into its own trace.
+    # trying to forge tool output into its own trace — reject the whole
+    # step, even if a `Final Answer:` line follows, so the fabricated
+    # observation never reaches the audit scratchpad.
     if _OBSERVATION_LINE_RE.search(text):
         raise ParseError("model emitted an Observation; only the host writes those")
     # Guard 2: Action + Final Answer in the same step means the model tried
     # to both act and conclude. Reject outright — do not try to extract
     # either half, because that is exactly the absorb-into-thought surface
-    # described above.
+    # described on `_FINAL_RE` above.
     if _ACTION_LINE_RE.search(text) and _FINAL_ANSWER_LINE_RE.search(text):
         raise ParseError("step contains both an Action block and a Final Answer")
     m = _FINAL_RE.search(text)
@@ -258,7 +265,7 @@ def parse_step(text: str) -> ParsedAction | ParsedFinal:
                         tool=m.group("tool"), args=args)
 ```
 
-Order matters: the two structural guards — reject model-authored `Observation:` lines, reject completions that carry both an `Action:` block **and** a `Final Answer:` line — run **before** any capture. This is what closes the injection path. Without them, `_FINAL_RE`'s non-greedy `.+?` under `re.DOTALL` would absorb any intervening `Action:`/`Observation:` blocks into `thought`, and a forged completion like `Thought: ... \n Action: ... \n Action Input: ... \n Observation: <fabricated> \n Thought: done \n Final Answer: <lies>` would be accepted as a terminal answer and returned to the caller without the tool ever running. The capture regexes come second; they only produce output after the step has already been declared well-formed.
+The defenses are stacked. `_FINAL_RE`'s `(?!\n\s*(?:Action|Action Input|Observation):)` negative lookahead inside the `thought` capture refuses to let `.+?` cross a newline-leading `Action:`, `Action Input:`, or `Observation:` line, so the regex itself cannot absorb a forged observation between `Thought:` and `Final Answer:`. The two structural guards run first — reject any model-authored `Observation:` line, reject completions that carry both an `Action:` block and a `Final Answer:` line — so the obvious attack shapes raise a specific `ParseError` instead of falling through to a "no block matched" error. A forged completion of the form `Thought: ... \n Action: ... \n Action Input: ... \n Observation: <fabricated> \n Thought: done \n Final Answer: <lies>` is now rejected three ways: by the Observation guard on the line, by the Action-plus-Final guard on the structure, and by `_FINAL_RE` itself refusing to absorb those blocks into `thought`. The parser never returns `ParsedFinal` for that input, so the loop never returns the fabricated answer and the forged observation never lands in the audit scratchpad.
 
 ### 2.5 The agent loop
 
