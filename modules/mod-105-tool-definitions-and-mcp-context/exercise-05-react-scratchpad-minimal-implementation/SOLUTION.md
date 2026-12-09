@@ -41,7 +41,10 @@ This is the shape introduced in the original ReAct paper and adopted by most age
 
 ### 2.2 System prompt
 
+The prompt lives in its own module so `agent.py` and any test runner can import it directly — never rely on `from __main__ import SYSTEM_PROMPT`, which only resolves when the entry point happens to define the name.
+
 ```python
+# prompt.py
 SYSTEM_PROMPT = """You are a ReAct agent. On every step you must emit exactly one of:
 
 (a) a Thought followed by an Action and Action Input, or
@@ -214,10 +217,23 @@ _FINAL_RE = re.compile(
     re.DOTALL,
 )
 
+_OBSERVATION_LINE_RE = re.compile(r"^\s*Observation:", re.MULTILINE)
+_ACTION_LINE_RE      = re.compile(r"^\s*Action:\s",   re.MULTILINE)
+
 
 def parse_step(text: str) -> ParsedAction | ParsedFinal:
+    # Observations are host-authored; a model that emits one is attempting
+    # to inject tool output into its own trace. Reject the whole step.
+    if _OBSERVATION_LINE_RE.search(text):
+        raise ParseError("model emitted an Observation; only the host writes those")
     m = _FINAL_RE.search(text)
     if m:
+        # A completion that mixes an Action block with a Final Answer in the
+        # same step means the model tried to both act and conclude; refuse to
+        # treat it as a terminal answer (otherwise fabricated tool calls get
+        # absorbed into `thought` and returned without ever executing).
+        if _ACTION_LINE_RE.search(text[: m.start("answer")]):
+            raise ParseError("Final Answer preceded by an Action block in the same step")
         return ParsedFinal(thought=m.group("thought").strip(),
                            answer=m.group("answer").strip())
     m = _ACTION_RE.search(text)
@@ -233,7 +249,7 @@ def parse_step(text: str) -> ParsedAction | ParsedFinal:
                         tool=m.group("tool"), args=args)
 ```
 
-Order of regex checks matters: `Final Answer` is tried first so a model that includes stray `Action:` text inside a final-answer sentence is not misclassified.
+Order of regex checks matters: `Final Answer` is tried first so a model that includes stray `Action:` text inside a final-answer sentence is not misclassified. The two guard clauses — reject model-authored `Observation:` lines, reject `Action:` blocks that appear before `Final Answer:` in the same completion — close a prompt-injection surface where a hostile completion could forge an `Observation` and bypass tool execution entirely.
 
 ### 2.5 The agent loop
 
@@ -248,6 +264,7 @@ from typing import Any, Callable
 import jsonschema
 
 from parser import ParsedAction, ParsedFinal, ParseError, parse_step
+from prompt import SYSTEM_PROMPT
 from tools import Tool
 
 
@@ -276,17 +293,19 @@ def _render_catalog(tools: dict[str, Tool]) -> tuple[str, str]:
     return names, "\n".join(chunks)
 
 
-SYSTEM_TEMPLATE = (__doc__ or "")  # replaced by SYSTEM_PROMPT from §2.2 at import time
-
-
 class ReActAgent:
-    def __init__(self, tools: dict[str, Tool], llm: LLM, config: ReActConfig = ReActConfig()):
+    def __init__(
+        self,
+        tools: dict[str, Tool],
+        llm: LLM,
+        config: ReActConfig = ReActConfig(),
+        system_prompt: str = SYSTEM_PROMPT,
+    ):
         self.tools = tools
         self.llm = llm
         self.config = config
-        from __main__ import SYSTEM_PROMPT  # resolved when driver imports this module
         names, catalog = _render_catalog(tools)
-        self.system = SYSTEM_PROMPT.format(tool_names=names, tool_catalog=catalog)
+        self.system = system_prompt.format(tool_names=names, tool_catalog=catalog)
 
     def _run_action(self, step: ParsedAction) -> str:
         tool = self.tools.get(step.tool)

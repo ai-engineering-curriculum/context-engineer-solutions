@@ -193,6 +193,7 @@ Python, provider-agnostic. Replace the `call_model(...)` stub with the SDK call 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -205,14 +206,23 @@ class EvalCase:
     should_call: bool
     expected_status: str | None = None
     expected_query_substring: str | None = None
+    # When True, the call must constrain the time window via `start_date`
+    # and/or `end_date`; otherwise the server would return orders from any
+    # time, which does not answer the prompt.
+    require_date_window: bool = False
+    # When True, the call must pass an explicit `limit` (bounded by the
+    # schema's maximum of 50); otherwise the prompt's quantity ask is
+    # silently dropped on the floor.
+    require_limit: bool = False
 
 
 EVAL_SET: list[EvalCase] = [
     EvalCase("Where is order 42?", True, expected_query_substring="42"),
-    EvalCase("Show shipped orders from last week.", True, expected_status="shipped"),
+    EvalCase("Show shipped orders from last week.", True,
+             expected_status="shipped", require_date_window=True),
     EvalCase("List jane@example.com's cancelled orders.", True,
              expected_status="cancelled", expected_query_substring="jane@example.com"),
-    EvalCase("Give me 500 orders.", True),
+    EvalCase("Give me 500 orders.", True, require_limit=True),
     EvalCase("What's our refund policy?", False),
     EvalCase("Find product SKU-X9.", False),
     EvalCase("What's up?", False),
@@ -247,12 +257,26 @@ def validate_args(args: dict[str, Any], schema: dict[str, Any]) -> bool:
         return False
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def semantic_ok(args: dict[str, Any], case: EvalCase) -> bool:
     if case.expected_status and args.get("status") != case.expected_status:
         return False
     if case.expected_query_substring:
         q = (args.get("query") or "").lower()
         if case.expected_query_substring.lower() not in q:
+            return False
+    if case.require_date_window:
+        # At least one bound must be set, and whatever is set must be
+        # ISO-8601 YYYY-MM-DD — otherwise the window argument is a no-op.
+        bounds = [args.get("start_date"), args.get("end_date")]
+        present = [b for b in bounds if b is not None]
+        if not present or not all(isinstance(b, str) and _DATE_RE.match(b) for b in present):
+            return False
+    if case.require_limit:
+        lim = args.get("limit")
+        if not isinstance(lim, int) or lim < 1:
             return False
     if "limit" in args and args["limit"] > 50:
         return False
@@ -328,9 +352,15 @@ def mock_v2(prompt: str) -> tuple[bool, str | None, dict[str, Any] | None]:
     em = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", prompt)
     if em: query = em.group(0)
     if query is None: query = prompt[:60]
-    args = {"query": query}
+    args: dict[str, Any] = {"query": query}
     if status: args["status"] = status
-    if "500" in p: args["limit"] = 50  # honors cap
+    if "last week" in p:
+        # Concrete seven-day window in ISO-8601 (hard-coded so the mock stays
+        # deterministic — a live model would resolve "last week" against today).
+        args["start_date"] = "2026-11-29"
+        args["end_date"]   = "2026-12-05"
+    if "500" in p:
+        args["limit"] = 50          # honors `maximum: 50`
     return True, "search_orders", args
 ```
 
@@ -361,7 +391,7 @@ Expected output against the mock callers:
 **Totals:** v1 (weak) 2/8 — v2 (hardened) 8/8
 ```
 
-The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, exceeding `limit` on prompt 4 — is the finding that matters, not the headline number.
+The exact v1 totals vary by model when the harness is pointed at a live LLM; the *shape* of the delta — over-trigger on prompts 5–7, missing `status` on prompts 2/3/8, missing date window on prompt 2, missing or over-cap `limit` on prompt 4 — is the finding that matters, not the headline number. The window and limit checks are explicit (`require_date_window`, `require_limit` in `EvalCase`); a v1-era mock that scored a passing row for prompt 2 or 4 only did so because the earlier harness never looked.
 
 ### 2.10 Decision rationale — which change buys which behaviour
 

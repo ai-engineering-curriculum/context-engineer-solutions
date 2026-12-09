@@ -32,7 +32,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 NonEmpty = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
@@ -87,9 +87,32 @@ class ToolResult(BaseModel):
     idempotency_key: str | None = None       # echoed from the request
     duration_ms: int = Field(..., ge=0)
     schema_version: Literal["1.0"] = "1.0"
+
+    @model_validator(mode="after")
+    def _enforce_envelope_invariants(self) -> "ToolResult":
+        if self.status == "ok":
+            if self.data is None or self.error is not None:
+                raise ValueError(
+                    "status='ok' requires `data` to be set and `error` to be absent"
+                )
+            if self.retryable:
+                raise ValueError("status='ok' must not be marked retryable")
+        else:  # status == "error"
+            if self.error is None or self.data is not None:
+                raise ValueError(
+                    "status='error' requires `error` to be set and `data` to be absent"
+                )
+            if self.truncation is not None:
+                raise ValueError("`truncation` is only meaningful for status='ok'")
+            if self.retryable != (self.error.code in RETRYABLE):
+                raise ValueError(
+                    "`retryable` must equal (error.code in RETRYABLE); "
+                    "the server classifies retryability, not the field author"
+                )
+        return self
 ```
 
-Invariant (also enforced by a `model_validator`): `status == "ok"` iff `data is not None and error is None`; `status == "error"` iff `error is not None and data is None`. `retryable` for errors equals `error.code in RETRYABLE`.
+Invariant (enforced by `_enforce_envelope_invariants`): `status == "ok"` iff `data is not None and error is None`; `status == "error"` iff `error is not None and data is None`. `retryable` is derived — for errors it equals `error.code in RETRYABLE`, and successes are never retryable. Truncation only applies to success envelopes.
 
 ### 2.3 The server side — formatting
 
