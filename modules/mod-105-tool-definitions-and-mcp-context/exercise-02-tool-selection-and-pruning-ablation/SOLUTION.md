@@ -270,7 +270,7 @@ Absolute numbers depend on the model and the quality of the router, but the *ran
 | Mixed-domain assistant (support bot spanning orders + products + accounts) | Insufficient — the agent needs tools from all domains per session. | **Yes.** Route top-K by keyword or embedding similarity to the live turn. |
 | Catalog > ~20 tools | Not enough. | **Required.** Even well-authored catalogs degrade past ~20 tools. |
 | Safety-sensitive tools (refund, write, delete) | **Yes, always.** Gate behind an explicit affordance (role, confirmed intent). | Dynamic routing alone is not a safety control. |
-| Platform exposing third-party MCP servers | Both. Register per-session (static) to reflect user permissions; route top-K per-turn (dynamic) to hide siblings the current turn does not need. |
+| Platform exposing third-party MCP servers | **Yes.** Register per-session to reflect user permissions. | **Yes.** Route top-K per-turn to hide siblings the current turn does not need. |
 
 Dynamic pruning is also an injection-mitigation: a tool the model cannot see cannot be called. The OWASP Top 10 for LLM Applications (LLM07 Insecure Plugin Design, LLM08 Excessive Agency) treats catalog minimisation as a primary control.
 
