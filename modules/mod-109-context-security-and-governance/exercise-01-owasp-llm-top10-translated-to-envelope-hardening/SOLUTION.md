@@ -82,7 +82,7 @@ hardening pattern, and the test that proves the hardening is in place.
 | Slot(s)                        | Hardening change                                                                                                                                 | Test                                                                               |
 |--------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
 | `retrieved_*`, `history`       | Run a redactor (e.g. Microsoft Presidio from [[exercise-04-guardrail-plus-presidio-stack-stand-up]]) **before** text enters the envelope.         | Golden-corpus eval of redaction recall on SSNs / phones / emails / API keys.       |
-| `system`                       | Pin an output-grammar rule prohibiting echoing fields tagged `pii_class=sensitive_pii|secret`.                                                    | Promptfoo adversarial sweep — attempts to elicit tagged values must be refused.    |
+| `system`                       | Pin an output-grammar rule prohibiting echoing fields tagged `pii_class=sensitive_pii\|secret`.                                                    | Promptfoo adversarial sweep — attempts to elicit tagged values must be refused.    |
 | `tool_defs`                    | Remove over-broad read tools (e.g. `get_full_record`) in favour of field-scoped tools (`get_record_summary`).                                     | Static diff: no tool exposes raw rows above the agent's data scope.                |
 
 **LLM03 — Supply Chain.**
