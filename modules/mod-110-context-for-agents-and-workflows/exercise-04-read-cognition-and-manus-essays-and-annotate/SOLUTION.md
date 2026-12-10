@@ -61,9 +61,9 @@ subtasks, careful selection of which tool outputs to retain, and an
 explicit decision to pay for longer windows rather than shard work.
 Where parallelism is unavoidable, Yan recommends bounded, narrow,
 schema-pinned subcalls (not full subagents) so that the parent retains
-authority over interpretation. The essay is a reaction to the "AutoGPT
-+ CrewAI" default and reads as an argument *from production experience*
-rather than from theory.
+authority over interpretation. The essay is a reaction to the
+"AutoGPT + CrewAI" default and reads as an argument *from production
+experience* rather than from theory.
 
 **Load-bearing claims (cite by locator).**
 
