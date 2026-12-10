@@ -146,9 +146,10 @@ Three details earn their keep:
 - **Supervisor messages use `add_messages`; subagent messages do not.**
   Subagent scratch is a *new* list every delegation. If it accumulated via
   the reducer, the subagent's chatter would pile up across turns and leak
-  cross-call context. <!-- needs-research: confirm that a nested TypedDict
-  field without the reducer is replaced wholesale by the returning node's
-  update under current LangGraph state-merging semantics. -->
+  cross-call context. (LangGraph's documented default for a state field
+  without an `Annotated` reducer is to replace the value on each update —
+  "If no reducer is specified, updates to that key replace the previous
+  value", `https://docs.langchain.com/oss/python/langgraph/graph-api-state`.)
 - **Pydantic on both ends.** Dict-shaped handoffs are the single most
   common cause of silently-truncated contracts.
 - **`one_line_justification` is validated to one line.** Keeps the
@@ -265,14 +266,17 @@ Notes:
 - `retrieve_fn` is where a real implementation would use a vector store
   plus a reranker. Its chatty intermediate work never crosses the boundary
   because its *return value* is what the graph trusts.
-- On return, `{"subagent": {}}` resets the scratch bucket. <!-- needs-research:
-  if LangGraph's default state merger does shallow-merge of the nested
-  dict rather than replace, use a custom reducer that replaces outright,
-  or model the scratch as a top-level reset key. -->
-- `Command(goto=..., update=...)` is an alternative routing primitive in
-  newer LangGraph versions. <!-- needs-research: exact signature and
-  semantics of Command(goto=..., update=...) in current stable LangGraph;
-  if used, it would replace the conditional-edge + edge-back pair above. -->
+- On return, `{"subagent": {}}` resets the scratch bucket — LangGraph's
+  default (no-reducer) merge rule replaces a top-level state key
+  wholesale, so an empty dict clears the scratch
+  (`https://docs.langchain.com/oss/python/langgraph/graph-api-state`).
+- `Command(goto=..., update=...)` is an alternative routing primitive;
+  the current signature accepts `update` (state update to apply) and
+  `goto` (next node name, a `Send`, or a sequence), per the LangGraph
+  reference
+  (`https://reference.langchain.com/python/langgraph/types/Command`).
+  Returning it from the subagent node would collapse the
+  conditional-edge + edge-back pair above into a single return value.
 
 ### 2.5 Observability (`handoff/obs.py`)
 
@@ -392,10 +396,10 @@ The two invariants this test pins down:
    enforced by the graph, not by the test fixtures.
 3. **Leak probe.** Make `fake_retrieve` set `state["subagent"]["messages"]`
    directly (bad practice) and assert the final state still shows an
-   empty `subagent` bucket because `subagent_node` returns `{"subagent": {}}`.
-   <!-- needs-research: if LangGraph performs a merge rather than a
-   replace on nested dict state fields, add a custom reducer that returns
-   `new` outright and update this probe accordingly. -->
+   empty `subagent` bucket because `subagent_node` returns `{"subagent": {}}`
+   — which works because LangGraph's default merge rule for a
+   non-reducer key is replace, not deep-merge
+   (`https://docs.langchain.com/oss/python/langgraph/graph-api-state`).
 4. **Failure path.** Make `retrieve_fn` return a `DocHit` with a 500-char
    justification. Confirm the graph raises `ValidationError` and the
    handoff log shows `phase=out err=...`.

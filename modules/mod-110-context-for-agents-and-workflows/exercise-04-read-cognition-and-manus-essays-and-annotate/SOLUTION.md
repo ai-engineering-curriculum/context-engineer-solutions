@@ -80,9 +80,11 @@ experience* rather than from theory.
 - The failure is architectural, not prompt-engineering: no amount of
   "better subagent prompts" fixes a missing-context problem.
 
-<!-- needs-research: exact section headings / any numbered principles as
-Yan uses them; cite as 'Cognition essay, section <name>' once confirmed
-from the source page. -->
+Yan organises the essay under named sections — "Principles of Context
+Engineering", "A Theory of Building Long-running Agents", "Applying the
+Principles", "Multi-Agents", "Toward a More General Theory" — and
+distils two numbered principles: (1) "Share context" and (2) "Actions
+carry implicit decisions". Cite by section name or principle number.
 
 ### 2.2 Manus — "Context Engineering for AI Agents"
 
@@ -124,9 +126,10 @@ Manus incident or design decision.
   passive log — compaction, re-ordering, and masking are first-class
   engineering operations.
 
-<!-- needs-research: Manus essay uses numbered or named principles
-(e.g., "Principle 2"); cite by whichever locator the live page uses
-rather than paraphrased section numbers. -->
+Manus's essay uses named (not numbered) section headings: "Design
+Around the KV-Cache", "Mask, Don't Remove", "Use the File System as
+Context", "Manipulate Attention Through Recitation", "Keep the Wrong
+Stuff In", and "Don't Get Few-Shotted". Cite by section name.
 
 ### 2.3 Compare / contrast
 
@@ -278,19 +281,21 @@ Score each row 0–2; passing ≥ 10/14.
 
 ## 6. References
 
-- Cognition AI — Walden Yan. "Don't Build Multi-Agents."
+- Cognition AI — Walden Yan. "Don't Build Multi-Agents" (2025-06-12).
   `https://cognition.ai/blog/dont-build-multi-agents`. Practitioner
-  essay from Cognition AI (makers of Devin). Argues against
-  subagent orchestration as a default architecture. <!-- needs-research:
-  confirm publication date and any named principles before citing them
-  as section headings. -->
+  essay from Cognition AI (makers of Devin). Argues against subagent
+  orchestration as a default architecture; distils two numbered
+  principles — (1) "Share context" and (2) "Actions carry implicit
+  decisions".
 - Manus — Yichao 'Peak' Ji. "Context Engineering for AI Agents:
   Lessons from Building Manus."
   `https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus`.
   Practitioner essay from the Manus team on KV-cache discipline, tool
-  masking, filesystem-as-context, and keeping errors visible. <!--
-  needs-research: confirm exact principle numbering/naming on the live
-  page. -->
+  masking, filesystem-as-context, and keeping errors visible —
+  organised under named (not numbered) section headings: "Design Around
+  the KV-Cache", "Mask, Don't Remove", "Use the File System as Context",
+  "Manipulate Attention Through Recitation", "Keep the Wrong Stuff In",
+  "Don't Get Few-Shotted".
 - NIST AI Risk Management Framework —
   `https://www.nist.gov/itl/ai-risk-management-framework`. The
   **Govern** function treats practitioner judgment and documented

@@ -323,25 +323,24 @@ Score each row 0–2; passing `≥ 10/14`.
 ## 6. References
 
 - LangGraph memory / summarization patterns —
-  `https://langchain-ai.github.io/langgraph/concepts/memory/`. The
+  `https://docs.langchain.com/oss/python/langgraph/add-memory`. The
   documented long-term memory and summarization-node patterns are the
-  closest open-source analogue to the compaction ladder in §2.2.
-  <!-- needs-research: confirm current class names for SummarizationBuffer /
-  trim_messages in the latest langchain-core release before citing in
-  teaching material -->
-- Anthropic Claude API — long-horizon conversation and context-management
-  guidance — `https://docs.anthropic.com/`. Anthropic has published
-  guidance on managing long conversations and (in recent releases) a
-  memory-oriented tool pattern that matches the "promoted facts" rung
-  in §2.2. <!-- needs-research: confirm the exact doc page and current
-  name of the memory tool / long-horizon pattern before linking from a
-  syllabus -->
-- OpenAI Responses API — conversation state / `previous_response_id` —
-  `https://platform.openai.com/docs/`. Illustrates server-side
-  continuity as an alternative to client-side compaction; the policy
-  still applies, the compactor just lives on the provider's side.
-  <!-- needs-research: verify exact endpoint and parameter name on the
-  current Responses API docs -->
+  closest open-source analogue to the compaction ladder in §2.2; the
+  current primitives are `trim_messages`
+  (`langchain_core.messages.utils`) and `SummarizationMiddleware`
+  (`langchain.agents.middleware`, LangChain 1.0+).
+- Anthropic Claude API — the **memory tool** (client-side file store
+  that persists across sessions) and **context editing** / compaction
+  for long-horizon conversations —
+  `https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool`.
+  The memory tool is the vendor analogue of the "promoted facts" rung
+  in §2.2.
+- OpenAI Responses API — conversation state via the `previous_response_id`
+  parameter on `POST /v1/responses` —
+  `https://developers.openai.com/api/docs/guides/conversation-state`.
+  Illustrates server-side continuity as an alternative to client-side
+  compaction; the policy still applies, the compactor just lives on
+  the provider's side.
 - MemGPT — Packer et al., `https://arxiv.org/abs/2310.08560`. Original
   framing for tiered memory with explicit promotion/eviction between
   recall and archival — the intellectual source of the ladder in §2.2.

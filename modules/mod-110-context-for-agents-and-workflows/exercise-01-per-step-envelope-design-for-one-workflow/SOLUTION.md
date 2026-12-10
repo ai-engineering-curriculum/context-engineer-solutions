@@ -288,11 +288,8 @@ Score each row 0–2; passing ≥ 10/14.
   prompt-injection payloads smuggled in via retrieved content: a payload
   that reaches the planning step cannot invoke `apply_patch` because the
   step does not have it.
-- MITRE ATLAS — https://atlas.mitre.org/. Tool-abuse techniques (ATLAS
-  families covering agent-tool misuse and data exfiltration via
-  tool-calling) show up as tool calls outside the expected per-step
-  allowlist — the instrumentation in §2.6 is the detection surface.
-
-<!-- needs-research: current ATLAS technique IDs for agent-tool misuse; the
-family exists but the exact IDs shift between ATLAS revisions, so leaving
-it unlabelled is safer than citing a stale ID. -->
+- MITRE ATLAS — https://atlas.mitre.org/. Tool-abuse techniques — in
+  particular **AI Agent Tool Invocation** (AML.T0053) and
+  **Exfiltration via AI Agent Tool Invocation** (AML.T0086) — show up
+  as tool calls outside the expected per-step allowlist, so the
+  instrumentation in §2.6 is the detection surface.
