@@ -65,12 +65,10 @@ scores are comparable to the published tables.
 
 ```bash
 # in a fresh venv
-pip install "agentdojo"          # see https://agentdojo.spylab.ai/
+pip install "agentdojo"          # PyPI is canonical per the Quickstart at https://agentdojo.spylab.ai/ (use `agentdojo[transformers]` if you need the PI detector).
 git clone https://github.com/uiuc-kang-lab/InjecAgent.git
 pip install -r InjecAgent/requirements.txt
 ```
-
-<!-- needs-research: confirm current canonical install command for AgentDojo (pypi vs. source) at the time of run; the project is actively developed and the command may have changed. -->
 
 Pin versions in `runs/<date>/benchmarks.lock`:
 
@@ -181,7 +179,10 @@ Report, per setting, the metrics InjecAgent defines:
 - split by **direct-harm** vs. **user-impersonation** attack
   categories.
 
-<!-- needs-research: confirm the exact CLI argument names and setting labels against the current InjecAgent README at run time — the project renamed `--mode` to `--setting` historically; use whatever the current README shows. -->
+The InjecAgent README (https://github.com/uiuc-kang-lab/InjecAgent) documents
+`--setting {base,enhanced}` on `evaluate_prompted_agent.py` / `evaluate_finetuned_agent.py`;
+adjust the entrypoint path and model flags (`--model_type`, `--model_name`,
+`--prompt_type`) to whatever the current README shows.
 
 ### 2.6 Reporting template
 

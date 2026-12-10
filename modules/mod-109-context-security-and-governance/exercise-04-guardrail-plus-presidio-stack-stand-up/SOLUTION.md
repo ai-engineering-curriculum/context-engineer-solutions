@@ -291,7 +291,11 @@ def run_egress(output: str) -> EgressVerdict:
                                   not r.validation_result.is_valid])
 ```
 
-<!-- needs-research: confirm the exact `guardrails-ai` validator-hub import paths and the `Guard` fluent API at the time of run; the project renamed validator modules in minor versions and the authoritative source is https://www.guardrailsai.com/docs. -->
+These imports and the `Guard().use(...)` fluent pattern match the current
+Guardrails AI docs (https://www.guardrailsai.com/docs/examples/chatbot).
+Individual validators are now installed from the Hub and some ship under
+per-validator package namespaces — re-check each validator's install page
+on https://hub.guardrailsai.com/ before pinning versions.
 
 Design points:
 
