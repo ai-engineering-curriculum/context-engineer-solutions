@@ -329,8 +329,8 @@ baseline silently, but legitimate improvements aren't blocked.
 4. **Missing metric.** Delete an assertion block in `tests.yaml`. The
    gate must fail with a clear `MISSING` row (not an `exit 0`).
 5. **Flakiness check.** Rerun the same PR twice without pushing new
-   commits. The report must be byte-identical (deterministic contexts
-   + T=0 + prompt cache). If not, something in the eval is still
+   commits. The report must be byte-identical (deterministic contexts,
+   T=0, prompt cache). If not, something in the eval is still
    nondeterministic — find it before anyone relies on the gate.
 6. **Cost sanity.** Record run time and API spend from the first three
    runs. If run time is > 10 min or spend > $1 per run, the gate will
