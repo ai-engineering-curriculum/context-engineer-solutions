@@ -71,10 +71,12 @@ locally:
   question against a Wikipedia dump work; the paper used retrieved
   distractors from the same NQ pool).
 
-<!-- needs-research: current canonical mirror / HF dataset ID for the
-exact "lost-in-the-middle" NQ fixture. The paper's companion repo is
-github.com/nelson-liu/lost-in-the-middle; confirm the current path before
-citing in a learner-facing artifact. -->
+The paper's companion repo ships the fixtures directly: see the
+`qa_data/` directory of
+[github.com/nelson-liu/lost-in-the-middle](https://github.com/nelson-liu/lost-in-the-middle),
+which contains per-k files of the form
+`nq-open-${k}_total_documents_gold_at_${gold_index}.jsonl.gz` (no
+HuggingFace mirror is linked from the repo as of this writing).
 
 Minimum scale for a believable curve:
 

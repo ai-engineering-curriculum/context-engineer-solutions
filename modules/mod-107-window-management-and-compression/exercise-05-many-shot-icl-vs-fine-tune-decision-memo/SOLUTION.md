@@ -63,12 +63,12 @@ cares about. Default criteria set:
 - **Per-request cost.** Dollars per 1k requests on the real serving
   provider and pricing in effect **at the date of the memo** (not the
   pricing from six months ago). Include prompt-caching benefit if the
-  provider supports it (per Anthropic docs on prompt caching, cached
-  input tokens are billed at a steep discount; confirm the current
-  discount in the provider's current pricing page before quoting a
-  specific number). <!-- needs-research: current cached-input discount
-  rate for the specific provider to be quoted; link to the pricing page
-  active on the memo date. -->
+  provider supports it — e.g., Anthropic's [prompt-caching
+  docs](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)
+  describe cache reads at `0.1x` the base input-token price for most
+  models (with some models discounted further and cache *writes* priced
+  above base), but these multipliers change; re-read the current
+  pricing page on the memo date before quoting a specific number.
 - **Setup cost.** Engineer-weeks + external compute cost. Fine-tuning has
   non-trivial infrastructure; many-shot has data-curation.
 - **Time to first value.** Days from decision to production.

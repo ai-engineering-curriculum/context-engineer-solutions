@@ -235,10 +235,14 @@ def compress_fn(text: str, ratio: float) -> str:
     return lingua.compress_prompt(text, rate=1.0 / ratio)["compressed_prompt"]
 ```
 
-<!-- needs-research: confirm the exact current PromptCompressor API
-(constructor args, ratio/rate parameter name) against the installed
-LLMLingua release; vendor APIs for this library have evolved. Cite the
-pinned version in the writeup. -->
+This matches the `llmlingua==0.2.2` API documented in the
+[microsoft/LLMLingua README](https://github.com/microsoft/LLMLingua):
+the constructor `PromptCompressor()` accepts an optional `model_name`
+(and `use_llmlingua2=True` for the LLMLingua-2 variant), and
+`compress_prompt` takes the compression parameter as `rate` (fraction
+of the original kept). Pin that version in `requirements.txt` and
+re-check the README before upgrading, since the API has changed across
+earlier releases.
 
 ### 2.4 Required outputs
 
