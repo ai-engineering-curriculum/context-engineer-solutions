@@ -166,9 +166,10 @@ have the most leverage.
   description of risks, lifecycle controls, data, and performance.
   CDDs become the context-layer entry in the overall technical file.
 - *Article 12.* Automatic logging that supports traceability is
-  precisely the OTel GenAI trace shape (C-09). The `envelope_version`
-  + `retrieval_doc_ids` + guardrail outcome fields are the
-  context-layer equivalent of the Act's logging expectation.
+  precisely the OTel GenAI trace shape (C-09). The combination of
+  `envelope_version`, `retrieval_doc_ids`, and guardrail outcome
+  fields is the context-layer equivalent of the Act's logging
+  expectation.
 - *Article 13.* Deployer-facing transparency is often satisfied by
   summarising the CDD's scope and eval sections. C-15 (cooperation
   contract) covers cost and latency expectations that deployers
