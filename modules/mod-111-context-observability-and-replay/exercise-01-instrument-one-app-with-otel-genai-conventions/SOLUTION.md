@@ -60,7 +60,11 @@ The code below was validated against:
 - Model: `claude-sonnet-4-5` (placeholder — pin whatever you actually
   call; the model id is part of the span name).
 
-<!-- needs-research: confirm whether gen_ai_attributes graduated from _incubating to stable in a later 1.28+ semconv release -->
+As of semconv `0.67b1` (late 2026) the `gen_ai.*` registry still carries
+"Development" status and the Python constants remain under
+`opentelemetry.semconv._incubating.attributes.gen_ai_attributes`; expect
+import paths to change if/when the namespace graduates. See
+<https://github.com/open-telemetry/semantic-conventions-genai>.
 
 ### 2.2 Span shape required by the spec
 
