@@ -304,19 +304,81 @@ memory/policies/**   @org/context-eng @org/security
 cache/boundaries.*   @org/context-eng @org/inference
 evals/context/**     @org/context-eng @org/ml-eval
 
-# CDDs — the C6 rule. Panel reviewers are *required*.
+# CDDs — the C6 rule. Every panel team is listed so each gets review
+# requested, but CODEOWNERS alone does NOT require each team to
+# approve: GitHub treats all owners on a single line as OR'd
+# ("an approval from any of the owners is sufficient"). See
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-and-branch-protection.
+# Separate enforcement (below) checks each team actually approved.
 cdds/**              @org/context-eng @org/security @org/retrieval @org/inference @org/ml-eval @org/product
 ```
 
-A minimal CI job (illustrative; adapt to the project's CI system):
+Because CODEOWNERS is OR-semantics per line, the C6 panel rule is
+enforced by a CI check that runs on PRs touching `cdds/**` and
+fails unless every listed panel team has at least one approving
+review. Pseudocode:
+
+```python
+# tools/check_panel_approvals.py — invoked by CI on cdds/** PRs.
+REQUIRED_TEAMS = [
+    "context-eng", "security", "retrieval",
+    "inference", "ml-eval", "product",
+]
+approvals = gh_api(f"repos/{repo}/pulls/{pr}/reviews")
+approving_teams = {team_of(r["user"]) for r in approvals if r["state"] == "APPROVED"}
+missing = [t for t in REQUIRED_TEAMS if t not in approving_teams]
+sys.exit(1 if missing else 0)
+```
+
+The equivalent is available as prebuilt GitHub Actions (e.g.
+`require-team-approvals`) or as a GitHub Ruleset with
+"Require review from Code Owners" plus one required-reviewer slot
+*per team* — the point is that panel membership is checked
+outside CODEOWNERS, not inferred from it.
+
+A minimal CI job (illustrative; adapt to the project's CI system).
+Note that gating on an author-applied `context-change` label would
+mean a PR opened without the label skips the whole workflow, and
+skipped jobs report success — i.e., silent bypass. Scope is instead
+detected from the diff by a `classify` job that always runs; every
+downstream job depends on its output and runs iff the diff touched a
+§1 path (or `cdds/**` for `panel-approvals`):
 
 ```yaml
 # .github/workflows/context-policy.yml
 name: context-policy
 on: [pull_request]
 jobs:
+  # Always runs. Detects in-scope paths from the diff itself so an
+  # author who forgets (or deliberately omits) the `context-change`
+  # label still trips the policy. Emits booleans downstream jobs
+  # branch on; also auto-applies the label for humans reading the PR.
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      in_scope:   ${{ steps.detect.outputs.in_scope }}
+      touches_cdd: ${{ steps.detect.outputs.touches_cdd }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: detect
+        run: |
+          # Diff base..head; match §1 paths exactly.
+          CHANGED=$(git diff --name-only \
+            ${{ github.event.pull_request.base.sha }}...${{ github.sha }})
+          echo "$CHANGED" | grep -Eq \
+            '^(envelopes/|tools/registry/|retrieval/queries/|retrieval/ranking/|assembly/|memory/policies/|cache/boundaries\.|evals/context/|cdds/)' \
+            && echo "in_scope=true"   >> $GITHUB_OUTPUT \
+            || echo "in_scope=false"  >> $GITHUB_OUTPUT
+          echo "$CHANGED" | grep -Eq '^cdds/' \
+            && echo "touches_cdd=true"  >> $GITHUB_OUTPUT \
+            || echo "touches_cdd=false" >> $GITHUB_OUTPUT
+      - if: steps.detect.outputs.in_scope == 'true'
+        run: gh pr edit ${{ github.event.pull_request.number }} --add-label context-change
+        env: { GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} }
   envelope-diff:
-    if: contains(github.event.pull_request.labels.*.name, 'context-change')
+    needs: classify
+    if: needs.classify.outputs.in_scope == 'true'
     steps:
       - uses: actions/checkout@v4
       - run: python tools/envelope_dump.py --fixture canonical --out out/envelope.after.txt
@@ -325,15 +387,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: envelope-diff, path: out/ }
   context-evals:
-    needs: envelope-diff
-    if: contains(github.event.pull_request.labels.*.name, 'context-change')
+    needs: [classify, envelope-diff]
+    if: needs.classify.outputs.in_scope == 'true'
     steps:
       - run: python evals/run.py --class $(python tools/classify_pr.py)
       - run: python evals/enforce_thresholds.py --baseline main --max-regression 2
   trust-lint:
-    if: contains(github.event.pull_request.labels.*.name, 'context-change')
+    needs: classify
+    if: needs.classify.outputs.in_scope == 'true'
     steps:
       - run: python tools/trust_lint.py --paths envelopes tools/registry
+  # C6 panel enforcement — compensates for CODEOWNERS OR-semantics.
+  # Only runs when the diff touches cdds/**; when it runs, it fails
+  # until every listed panel team has at least one approving review
+  # on the PR. In-scope detection comes from `classify`, not from
+  # author labels, for the same reason the other jobs do.
+  panel-approvals:
+    needs: classify
+    if: needs.classify.outputs.touches_cdd == 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/check_panel_approvals.py --pr ${{ github.event.pull_request.number }}
 ```
 
 The point is not that these exact jobs exist in every repo; it is
