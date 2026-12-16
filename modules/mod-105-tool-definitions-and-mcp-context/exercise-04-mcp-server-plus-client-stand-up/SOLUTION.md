@@ -378,7 +378,7 @@ Threshold: **80%**. A submission that implements only a tool (no resource, no pr
 - MCP — Tools — <https://modelcontextprotocol.io/specification/server/tools> (`tools/list`, `tools/call`, `CallToolResult`, `inputSchema`).
 - MCP — Resources — <https://modelcontextprotocol.io/specification/server/resources> (`resources/list`, `resources/read`, URI templates).
 - MCP — Prompts — <https://modelcontextprotocol.io/specification/server/prompts> (`prompts/list`, `prompts/get`, argument schema).
-- MCP — Transports — <https://modelcontextprotocol.io/specification/basic/transports> (stdio and HTTP/SSE shapes).
+- MCP — Transports — <http://web.archive.org/web/20251210050911/https://modelcontextprotocol.io/specification/basic/transports> (stdio and HTTP/SSE shapes).
 - MCP — Python SDK — <https://github.com/modelcontextprotocol/python-sdk> (`FastMCP`, `ClientSession`, `stdio_client`).
 - MCP — Inspector — <https://github.com/modelcontextprotocol/inspector> (interactive capability discovery).
 - JSON-RPC 2.0 — <https://www.jsonrpc.org/specification> (transport-level semantics).
