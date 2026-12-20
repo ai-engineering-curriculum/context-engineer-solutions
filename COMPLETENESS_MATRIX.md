@@ -2,7 +2,7 @@
 
 AI Engineering Curriculum · Level 30 · [learning](https://github.com/ai-engineering-curriculum/context-engineer-learning) · [solutions](https://github.com/ai-engineering-curriculum/context-engineer-solutions)
 
-_Generated 2026-12-13 by `aicg org completeness`._
+_Generated 2026-12-20 by `aicg org completeness`._
 
 **Overall: 100%**
 
@@ -24,7 +24,7 @@ _Generated 2026-12-13 by `aicg org completeness`._
 | `mod-107-window-management-and-compression` | ✅ Complete | 25,039 | 7 | 5 | — | 5/5 |
 | `mod-108-context-evaluation-and-attribution` | ✅ Complete | 27,930 | 8 | 5 | — | 5/5 |
 | `mod-109-context-security-and-governance` | ✅ Complete | 37,863 | 10 | 5 | — | 5/5 |
-| `mod-110-context-for-agents-and-workflows` | ✅ Complete | 33,712 | 9 | 5 | — | 5/5 |
+| `mod-110-context-for-agents-and-workflows` | ✅ Complete | 33,648 | 9 | 5 | — | 5/5 |
 | `mod-111-context-observability-and-replay` | ✅ Complete | 31,920 | 8 | 4 | — | 4/4 |
 | `mod-112-context-program-and-cross-functional-collaboration` | ✅ Complete | 40,453 | 9 | 6 | — | 6/6 |
 
