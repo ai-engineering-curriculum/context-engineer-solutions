@@ -2,7 +2,7 @@
 
 AI Engineering Curriculum · Level 30 · [learning](https://github.com/ai-engineering-curriculum/context-engineer-learning) · [solutions](https://github.com/ai-engineering-curriculum/context-engineer-solutions)
 
-_Generated 2026-12-20 by `aicg org completeness`._
+_Generated 2026-12-27 by `aicg org completeness`._
 
 **Overall: 100%**
 
@@ -15,11 +15,11 @@ _Generated 2026-12-20 by `aicg org completeness`._
 
 | Module | Status | Words | Chapters | Exercises | Quiz | Solutions |
 |---|---|---|---|---|---|---|
-| `mod-101-context-engineering-foundations-and-position` | ✅ Complete | 13,357 | 7 | 5 | — | 5/5 |
-| `mod-102-context-envelope-anatomy-and-assembly` | ✅ Complete | 19,624 | 7 | 5 | — | 5/5 |
-| `mod-103-retrieval-into-context` | ✅ Complete | 17,878 | 6 | 5 | — | 5/5 |
-| `mod-104-memory-and-state` | ✅ Complete | 23,870 | 7 | 5 | — | 5/5 |
-| `mod-105-tool-definitions-and-mcp-context` | ✅ Complete | 24,116 | 7 | 5 | — | 5/5 |
+| `mod-101-context-engineering-foundations-and-position` | ✅ Complete | 17,575 | 7 | 5 | — | 5/5 |
+| `mod-102-context-envelope-anatomy-and-assembly` | ✅ Complete | 25,594 | 7 | 5 | — | 5/5 |
+| `mod-103-retrieval-into-context` | ✅ Complete | 27,225 | 6 | 5 | — | 5/5 |
+| `mod-104-memory-and-state` | ✅ Complete | 33,673 | 7 | 5 | — | 5/5 |
+| `mod-105-tool-definitions-and-mcp-context` | ✅ Complete | 34,556 | 7 | 5 | — | 5/5 |
 | `mod-106-prompt-caching-and-context-economics` | ✅ Complete | 23,374 | 6 | 5 | — | 5/5 |
 | `mod-107-window-management-and-compression` | ✅ Complete | 25,039 | 7 | 5 | — | 5/5 |
 | `mod-108-context-evaluation-and-attribution` | ✅ Complete | 27,930 | 8 | 5 | — | 5/5 |
